@@ -1,0 +1,9 @@
+{
+  "name": "ru_ca_folder",
+  "type": "pkcs11",
+  "path": "ru_ca_list.dll",
+  "description": "Firefox HTTPS CA folder",
+  "allowed_extensions": [
+    "ru-tls-switch@firefox-switcher.local"
+  ]
+}

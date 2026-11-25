@@ -1,0 +1,22 @@
+{
+  "manifest_version": 2,
+  "name": "Сертификаты HTTPS",
+  "version": "0.6.0",
+  "description": "Подключает локальный набор корневых сертификатов для HTTPS в текущем профиле Firefox.",
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "ru-tls-switch@firefox-switcher.local",
+      "strict_min_version": "159.0",
+      "data_collection_permissions": { "required": ["none"] }
+    }
+  },
+  "permissions": ["pkcs11", "storage", "downloads", "menus"],
+  "options_ui": { "page": "manage.html", "open_in_tab": true },
+  "background": { "scripts": ["background.js"] },
+  "browser_action": {
+    "default_title": "Сертификаты HTTPS",
+    "default_area": "navbar",
+    "default_icon": "off.svg"
+  },
+  "icons": { "48": "switch.svg" }
+}

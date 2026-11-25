@@ -1,0 +1,5 @@
+@echo off
+setlocal
+"%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -File "%~dp0register.ps1" -Remove
+if errorlevel 1 (pause & exit /b 1)
+pause

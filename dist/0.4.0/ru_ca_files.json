@@ -1,0 +1,7 @@
+{
+  "name": "ru_ca_files",
+  "description": "Russian TLS CA Files",
+  "type": "pkcs11",
+  "path": "ru_ca_files.dll",
+  "allowed_extensions": ["ru-tls-switch@firefox-switcher.local"]
+}

@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Сертификаты на компьютере</title><style>:root{color-scheme:light dark;font:16px/1.5 system-ui,sans-serif}*{box-sizing:border-box}body{margin:0;background:Canvas;color:CanvasText}main{max-width:48rem;margin:2.8rem auto;padding:0 1.2rem}h1{font-size:1.8rem}h2{font-size:1.25rem}h3{font-size:1.05rem}p{margin:.7rem 0}button{font:inherit;border:1px solid transparent;border-radius:6px;padding:.45rem .9rem;background:#146c56;color:white;cursor:pointer}.secondary{background:transparent;color:CanvasText;border-color:GrayText}button:disabled{opacity:.55;cursor:wait}button.link{font:inherit;color:LinkText;background:transparent;padding:0;text-decoration:underline;text-align:left}code{font: .89rem/1.5 ui-monospace,monospace;overflow-wrap:anywhere;user-select:all}section{margin:1.3rem 0}ul{padding:0;list-style:none}li{padding:.8rem 0;border-bottom:1px solid color-mix(in srgb,CanvasText 20%,transparent)}li small{display:block}li button{margin-right:.9rem}#notice:not(:empty),#preview{padding:.8rem 1rem;background:color-mix(in srgb,CanvasText 8%,Canvas);border-radius:6px}details{margin:.25rem 0}summary{cursor:pointer}[hidden]{display:none!important;}
+</style>
+<main><h1>Сертификаты на компьютере</h1><p id="notice" role="status"></p>
+<section id="migration" hidden><h2 id="old"></h2><button id="disableOld">Отключить</button></section>
+<section id="setup" hidden><h2>Подключить папку</h2><p>Откройте файл привязки из комплекта. Если перенесли комплект, укажите новую папку и создайте файл привязки для неё.</p>
+<form id="binding"><label>Папка комплекта <input id="path" required size="44"></label> <button>Создать файл привязки</button></form>
+<button id="refresh" class="secondary">Проверить подключение</button></section>
+<section><h2>Рабочая папка</h2><code id="folder"></code><p id="state"></p>
+<p>Положите корневой сертификат рядом с DLL. Чтобы убрать корень, вынесите его из папки. Изменения вступают в силу при следующем включении.</p>
+<a id="directory" hidden href="./">Открыть папку</a> <button id="copy" class="secondary" hidden>Скопировать путь к папке</button>
+<p id="viewer"></p>
+<h2>Сертификаты комплекта</h2><ul id="official"></ul>
+<button id="inspect">Посмотреть файлы в папке…</button><input type="file" id="input" webkitdirectory multiple hidden>
+<section id="extra" hidden><h2>Файлы на диске</h2><ul id="files"></ul></section></section>
+</main><script>// Decode only the fields used by the chooser. Windows verifies the self-signature on activation.
+function certificateInfo(buffer) {
+  const input = new Uint8Array(buffer);
+  if (!input.length || input.length > 65536) throw Error("Выберите один сертификат размером до 64 КБ.");
+  let der = input;
+  if (input[0] !== 48) {
+    const match = /^\s*-----BEGIN CERTIFICATE-----\s*([A-Za-z0-9+/=\s]+)\s*-----END CERTIFICATE-----\s*$/.exec(new TextDecoder().decode(input));
+    if (!match) throw Error("Нужен один сертификат в формате PEM или DER.");
+    der = Uint8Array.from(atob(match[1].replace(/\s/g, "")), c => c.charCodeAt(0));
+  }
+  function nodes(data) {
+    const out = [];
+    for (let i = 0; i < data.length;) {
+      if (i + 2 > data.length) throw Error("Повреждённый сертификат.");
+      const tag = data[i++];
+      let len = data[i++];
+      if (len & 128) {
+        const width = len & 127;
+        if (!width || width > 3 || i + width > data.length) throw Error("Некорректная длина DER.");
+        len = 0;
+        for (let j = 0; j < width; j++) len = len * 256 + data[i++];
+      }
+      if (i + len > data.length) throw Error("Неполный файл сертификата.");
+      out.push({tag, data: data.subarray(i, i + len)});
+      i += len;
+    }
+    return out;
+  }
+  const hex = bytes => Array.from(bytes, x => x.toString(16).padStart(2, "0")).join("");
+  const top = nodes(der);
+  if (top.length !== 1 || top[0].tag !== 48) throw Error("Ожидается сертификат X.509.");
+  const tbs = nodes(nodes(top[0].data)[0].data);
+  const off = tbs[0].tag === 160 ? 1 : 0;
+  const subject = tbs[off + 4].data;
+  let cn = "";
+  for (const set of nodes(subject)) for (const attr of nodes(set.data)) {
+    const [oid, value] = nodes(attr.data);
+    if (hex(oid.data) === "550403") cn = new TextDecoder().decode(value.data);
+  }
+  const extensions = tbs.find(x => x.tag === 163);
+  let ca = false;
+  if (extensions) for (const ext of nodes(nodes(extensions.data)[0].data)) {
+    const fields = nodes(ext.data);
+    if (hex(fields[0].data) === "551d13") {
+      ca = nodes(nodes(fields.at(-1).data)[0].data).some(n => n.tag === 1 && n.data[0] === 255);
+    }
+  }
+  return {der, cn, root: ca && hex(subject) === hex(tbs[off + 2].data)};
+}
+async function sha256(data) {
+  return Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", data)), b => b.toString(16).padStart(2,"0")).join("");
+}
+</script><script>const $=id=>document.getElementById(id);
+const local=location.protocol==="file:";
+const originalNames=["russian_trusted_root_ca_pem.crt","russian_trusted_sub_ca_pem.crt",
+  "russian_trusted_sub_ca_2024_pem.crt","ecdsa-a1.crt"];
+let folder="";
+function localFolder() {
+  const u=new URL(".",location.href);
+  const p=decodeURIComponent(u.pathname).replace(/^\/([a-z]:)/i,"$1").replaceAll("/","\\").replace(/\\$/,"");
+  return u.host?"\\\\"+u.host+p:p;
+}
+function fileItem(name,detail="",diskLink=local) {
+  const li=document.createElement("li");
+  const title=document.createElement(diskLink?"a":"strong");
+  title.textContent=name;
+  if (diskLink) title.href="./"+encodeURIComponent(name);
+  li.append(title);
+  if(detail){const note=document.createElement("small");note.textContent=detail;li.append(note);}
+  return li;
+}
+for(const name of originalNames) $("official").append(fileItem(name));
+function displayFolder(p) {
+  folder=p;
+  $("folder").textContent=p || "Полный путь указан в Firefox-folder.reg и на локальной странице Сертификаты.html рядом с DLL.";
+  if(p && !$("path").value) $("path").value=p;
+  $("directory").hidden=!local;
+  $("copy").hidden=local || !p;
+  $("viewer").textContent=local?"":"Ссылки на оригиналы открываются в локальном файле "+(p?p+"\\":"")+"Сертификаты.html.";
+}
+async function refresh() {
+  const s=await browser.runtime.sendMessage({action:"status"});
+  if(!s) throw Error("Firefox не ответил.");
+  $("notice").textContent=s.error||"";
+  $("migration").hidden=!s.legacy?.length;
+  if(s.legacy?.length) $("old").textContent=s.title;
+  $("setup").hidden=Boolean(s.ready || s.legacy?.length);
+  $("state").textContent=s.on ? "Сертификаты включены для HTTPS в этом профиле." : "Сертификаты выключены.";
+  displayFolder(s.folder||"");
+}
+function showError(e){$("notice").textContent=e.message||String(e);}
+$("binding").onsubmit=async e=>{
+  e.preventDefault();
+  try {
+    const p=$("path").value.trim().replace(/^"(.*)"$/,"$1").replaceAll("/","\\").replace(/\\$/,"");
+    if(!/^(?:[a-z]:\\|\\\\[^\\]+\\[^\\]+)/i.test(p) || /[<>"|?*\x00-\x1f]/.test(p) || p.split("\\").some(v=>v==="."||v===".."))
+      throw Error("Укажите полный путь к папке Windows.");
+    const path=(p+"\\ru_ca_folder.json").replaceAll("\\","\\\\");
+    const registry="Windows Registry Editor Version 5.00\r\n\r\n[HKEY_CURRENT_USER\\Software\\Mozilla\\PKCS11Modules\\ru_ca_folder]\r\n@=\""+path+"\"\r\n";
+    const units=new Uint16Array(registry.length+1); units[0]=0xfeff;
+    for(let i=0;i<registry.length;i++) units[i+1]=registry.charCodeAt(i);
+    const a=document.createElement("a");
+    const url=URL.createObjectURL(new Blob([units],{type:"application/octet-stream"}));
+    a.href=url;a.download="Firefox-folder.reg";a.click();setTimeout(()=>URL.revokeObjectURL(url),60000);
+    if(!local) await browser.storage.local.set({folder:p});
+    $("notice").textContent="Откройте Firefox-folder.reg и подтвердите привязку папки.";
+  }catch(err){showError(err);}
+};
+$("inspect").onclick=()=>$("input").click();
+$("input").onchange=async()=>{
+  const selected=Array.from($("input").files);
+  const files=selected.filter(f=>f.webkitRelativePath.split("/").length===2 && /\.(crt|cer|pem|der)$/i.test(f.name));
+  $("files").replaceChildren(); $("extra").hidden=false;
+  if(!files.length) {$("notice").textContent="В выбранной папке нет файлов сертификатов.";return;}
+  // External links on the local page may only be relative to its own directory.
+  const directory=selected[0].webkitRelativePath.split("/")[0];
+  for (const f of files) {
+    let detail;
+    try {
+      if(f.size>65536) throw Error("Файл больше 64 КиБ");
+      const cert=certificateInfo(await f.arrayBuffer());
+      detail=(cert.cn || "X.509")+" · SHA-256 "+await sha256(cert.der);
+    }catch(e){detail=e.message;}
+    $("files").append(fileItem(f.name,detail,false));
+  }
+  $("notice").textContent="Выбрана папка «"+directory+"». Показаны файлы на диске.";
+};
+$("copy").onclick=()=>navigator.clipboard.writeText(folder).catch(showError);
+if(local){
+  displayFolder(localFolder());$("path").readOnly=true;$("setup").hidden=false;$("refresh").hidden=true;
+}else{
+  $("refresh").onclick=()=>browser.runtime.reload();
+  $("disableOld").onclick=()=>browser.runtime.sendMessage({action:"disableOld"}).then(refresh).catch(showError);
+  browser.runtime.onMessage.addListener(m=>{if(m.event==="refresh") refresh().catch(showError);});
+  refresh().catch(showError);
+}
+
+</script></html>

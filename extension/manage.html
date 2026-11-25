@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Сертификаты на компьютере</title><link rel="stylesheet" href="manage.css">
+<main><h1>Сертификаты на компьютере</h1><p id="notice" role="status"></p>
+<section id="migration" hidden><h2 id="old"></h2><button id="disableOld">Отключить</button></section>
+<section id="setup" hidden><h2>Подключить папку</h2><p>Откройте файл привязки из комплекта. Если перенесли комплект, укажите новую папку и создайте файл привязки для неё.</p>
+<form id="binding"><label>Папка комплекта <input id="path" required size="44"></label> <button>Создать файл привязки</button></form>
+<button id="refresh" class="secondary">Проверить подключение</button></section>
+<section><h2>Рабочая папка</h2><code id="folder"></code><p id="state"></p>
+<p>Положите корневой сертификат рядом с DLL. Чтобы убрать корень, вынесите его из папки. Изменения вступают в силу при следующем включении.</p>
+<a id="directory" hidden href="./">Открыть папку</a> <button id="copy" class="secondary" hidden>Скопировать путь к папке</button>
+<p id="viewer"></p>
+<h2>Сертификаты комплекта</h2><ul id="official"></ul>
+<button id="inspect">Посмотреть файлы в папке…</button><input type="file" id="input" webkitdirectory multiple hidden>
+<section id="extra" hidden><h2>Файлы на диске</h2><ul id="files"></ul></section></section>
+</main><script src="certificate.js"></script><script src="manage.js"></script></html>

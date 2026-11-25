@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Подключение папки к Firefox</title>
+<style>
+  :root { color-scheme: light dark; font: 17px/1.55 system-ui, sans-serif; }
+  body { max-width: 40rem; margin: 3rem auto; padding: 0 1.25rem; }
+  h1 { font-size: 1.8rem; line-height: 1.2; } li { margin: .65rem 0; }
+  a { color: LinkText; } .button { display: inline-block; background: #146c56; color: white;
+    border-radius: .4rem; padding: .6rem 1.1rem; font-weight: 600; text-decoration: none; }
+  pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: .85em; } details { margin-top: 1rem; }
+  [hidden] { display: none !important; }
+</style>
+<main>
+  <h1>Подключение папки к Firefox</h1>
+  <p>Распакуйте весь ZIP в папку, в которой он будет храниться. Откройте эту страницу из распакованной папки.</p>
+  <ol>
+    <li>Сохраните файл привязки. Он укажет Windows, где Firefox искать модуль.</li>
+    <li>Откройте скачанный <b>Firefox-folder.reg</b> и подтвердите добавление записи в реестр. Это оставляет доверие к сертификатам выключенным в новом профиле.</li>
+    <li>Откройте Firefox. В <code>about:debugging#/runtime/this-firefox</code> нажмите «Загрузить временное дополнение» и выберите <b>firefox-switcher.xpi</b> из этой папки. Текущая тестовая версия действует до перезапуска.</li>
+  </ol>
+  <p id="warning"></p>
+  <a id="download" class="button" download="Firefox-folder.reg" hidden>Сохранить файл привязки</a>
+  <details><summary>Что будет записано в реестр</summary><pre id="record"></pre></details>
+  <details><summary>Какие файлы читает Firefox</summary>
+    <p>При включении DLL читает три файла рядом с ней и сверяет SHA-256 каждого. Доверие к HTTPS даёт только корневой сертификат. Ссылки ведут к оригиналам Госуслуг.</p>
+    <ul>
+      <li><a href="https://gu-st.ru/content/lending/russian_trusted_root_ca_pem.crt">russian_trusted_root_ca_pem.crt</a> · корневой</li>
+      <li><a href="https://gu-st.ru/content/lending/russian_trusted_sub_ca_pem.crt">russian_trusted_sub_ca_pem.crt</a> · промежуточный 2022</li>
+      <li><a href="https://gu-st.ru/content/lending/russian_trusted_sub_ca_2024_pem.crt">russian_trusted_sub_ca_2024_pem.crt</a> · промежуточный 2024</li>
+    </ul>
+  </details>
+</main>
+<script>
+  const download = document.querySelector("#download");
+  try {
+    const file = new URL("ru_ca_files.json", location.href);
+    if (file.protocol !== "file:" || file.hostname || !/^\/[a-z]:\//i.test(file.pathname)) {
+      throw new Error("Для настройки откройте START.html с локального диска Windows.");
+    }
+    const path = decodeURIComponent(file.pathname.slice(1)).replaceAll("/", "\\");
+    if (/["\x00-\x1f]/.test(path)) throw new Error("В пути к папке есть недопустимые символы.");
+    const key = "HKEY_CURRENT_USER\\Software\\Mozilla\\PKCS11Modules\\ru_ca_files";
+    const record = "Windows Registry Editor Version 5.00\r\n\r\n[" + key + "]\r\n@=\"" +
+      path.replaceAll("\\", "\\\\") + "\"\r\n";
+    document.querySelector("#record").textContent = record;
+    const unicode = "\uFEFF" + record;
+    const bytes = Uint16Array.from({length: unicode.length}, (_, i) => unicode.charCodeAt(i));
+    download.href = URL.createObjectURL(new Blob([bytes], {type: "application/octet-stream"}));
+    download.hidden = false;
+  } catch (error) {
+    document.querySelector("#warning").textContent = error.message;
+  }
+</script>
+</html>

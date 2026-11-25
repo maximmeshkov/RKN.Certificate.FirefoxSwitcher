@@ -1,0 +1,7 @@
+{
+  "name": "ru_ca_switch",
+  "description": "Russian TLS Root Switch",
+  "type": "pkcs11",
+  "path": "ru_ca_switch.dll",
+  "allowed_extensions": ["ru-tls-switch@firefox-switcher.local"]
+}
