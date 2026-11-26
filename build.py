@@ -75,7 +75,8 @@ def main():
             html = html.replace(f'<script src="{script}"></script>',
                 "<script>" + (extension / script).read_text(encoding="utf-8") + "</script>")
         viewer.write_text(html, encoding="utf-8")
-        components = [xpi, dll, manifest, viewer, ROOT / "package/README.txt"]
+        components = [xpi, dll, manifest, viewer, ROOT / "package/README.txt",
+                      ROOT / "package/Запустить Firefox.cmd", ROOT / "package/start-firefox.ps1"]
         binary = dll.read_bytes()
         for filename, pin in CERTIFICATES.items():
             source = ROOT / "certificates" / filename
